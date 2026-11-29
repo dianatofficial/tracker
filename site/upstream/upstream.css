@@ -1,0 +1,68 @@
+/* Upstream wheels scoreboard styles, on top of ../brand.css and ../style.css. */
+
+#upstream-status.error { color: var(--missing); }
+
+.upstream-table {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.upstream-table td.pkg {
+  font: 600 0.92rem var(--mono);
+  white-space: nowrap;
+}
+
+.upstream-table td.pkg a { color: var(--text); text-decoration: none; }
+.upstream-table td.pkg a:hover { color: var(--accent); text-decoration: underline; }
+
+.upstream-table .upstream-repo {
+  display: block;
+  margin-top: 2px;
+  font: 400 0.78rem var(--mono);
+  color: var(--muted);
+}
+
+.upstream-table .state-cell { white-space: nowrap; }
+
+.state-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 600 0.78rem var(--mono);
+}
+
+.state-released { background: var(--wg-wheel-bg); color: var(--wheel); }
+.state-merged { background: var(--wg-bundled-bg); color: var(--bundled); }
+.state-open { background: var(--wg-source-bg); color: var(--source); }
+
+.state-meta {
+  display: block;
+  margin-top: 3px;
+  font: 400 0.76rem var(--mono);
+  color: var(--muted);
+}
+
+.platform-tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.platform-tags code {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.pr-cell {
+  font: 500 0.86rem var(--mono);
+  white-space: nowrap;
+}

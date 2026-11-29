@@ -50,7 +50,7 @@ jobs:
           # --refresh-package: never an older page for wheelgap, cached from before a release.
           uvx --python 3.14 --refresh-package wheelgap --with "wheelgap==$pin" pytest@8.4.2 tests/test_check_driver.py tests/test_check_parity.py
       - name: Site syntax
-        run: node --check site/logic.js && node --check site/not-found.js && node --check site/app.js && node --check site/lab.js && for f in site/check/*.mjs; do node --check "$f"; done
+        run: node --check site/logic.js && node --check site/not-found.js && node --check site/app.js && node --check site/lab.js && for f in site/check/*.mjs site/upstream/*.mjs; do node --check "$f"; done
       - name: Site logic
         # The runner's own node; node:test needs nothing installed.
-        run: node --test tests/site/logic.test.js tests/site/scripts.test.js tests/site/check-logic.test.mjs tests/site/check-page.test.mjs tests/site/app.test.js tests/site/not-found.test.js
+        run: node --test tests/site/logic.test.js tests/site/scripts.test.js tests/site/check-logic.test.mjs tests/site/check-page.test.mjs tests/site/upstream.test.mjs tests/site/app.test.js tests/site/not-found.test.js

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Upstream Wheels Scoreboard · wheelgap</title>
+  <meta name="description" content="Packages now shipping prebuilt Python wheels upstream through wheelgap pull requests, with added platforms and PR links.">
+  <link rel="stylesheet" href="../brand.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="upstream.css">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Upstream Wheels Scoreboard · wheelgap">
+  <meta property="og:description" content="Packages shipping missing Python wheels upstream through wheelgap pull requests.">
+  <meta property="og:url" content="https://wheelgap.github.io/tracker/upstream/">
+  <meta property="og:image" content="https://wheelgap.github.io/tracker/og.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="wheelgap tracker: wheel coverage for the 5,000 most downloaded PyPI packages, across 42 platforms and Pythons.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://wheelgap.github.io/tracker/upstream/">
+  <script type="module" src="upstream.mjs"></script>
+</head>
+<body>
+  <a class="wg-skip" href="#page_content">Skip to content</a>
+  <header class="wg-header">
+    <div class="wg-bar">
+      <a class="wg-brand" href="/" aria-label="wheelgap home"><svg class="wg-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+      <button class="wg-menu-btn" type="button" popovertarget="wg-nav" aria-label="Menu"><svg class="wg-menu-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <nav class="wg-nav" id="wg-nav" popover aria-label="wheelgap">
+        <button class="wg-menu-close" type="button" popovertarget="wg-nav" popovertargetaction="hide" tabindex="-1" aria-hidden="true"></button>
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/" aria-current="true">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <nav class="wg-subnav" aria-label="Tracker">
+    <div class="wg-subnav-inner">
+      <div class="wg-subnav-links">
+        <a href="../">Search packages</a>
+        <a href="../campaigns/">Campaigns</a>
+        <a href="../new/">New wheels</a>
+        <a href="../drops/">Dropped platforms</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="wrap" id="page_content">
+    <p class="crumbs"><a href="../">Tracker</a> <span aria-hidden="true">›</span> <span aria-current="page">Upstream wheels</span></p>
+    <h1>Upstream wheels scoreboard</h1>
+    <p class="lede">wheelgap's upstream pull requests add missing prebuilt wheels at the source, inside each package's own CI. Released and merged fixes come first.</p>
+    <p class="meta" id="upstream-status" role="status" aria-live="polite">Loading upstream PRs…</p>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="scoreboard-title">
+      <h2 id="scoreboard-title">Upstream pull requests</h2>
+      <div class="matrix-scroll" tabindex="0" role="region" aria-labelledby="scoreboard-caption">
+        <table class="matrix upstream-table">
+          <caption id="scoreboard-caption" class="visually-hidden">Upstream pull requests adding wheels through wheelgap</caption>
+          <thead>
+            <tr>
+              <th scope="col">Package</th>
+              <th scope="col">Status</th>
+              <th scope="col">Platforms added</th>
+              <th scope="col">Pull request</th>
+            </tr>
+          </thead>
+          <tbody id="upstream-body"></tbody>
+        </table>
+      </div>
+      <p class="note" id="upstream-empty" hidden>No upstream PRs listed yet.</p>
+      <p class="note">Source data: <a href="../data/upstream.json">data/upstream.json</a>.</p>
+    </section>
+  </main>
+
+  <footer class="wg-footer">
+    <div class="wg-footer-inner">
+      <p>Check your own project: <a href="https://wheelgap.github.io/tracker/check/">in your browser</a>, with <a href="https://github.com/wheelgap/wheelgap">wheelgap (GitHub)</a>, from <a href="https://github.com/wheelgap/tracker">wheelgap/tracker</a>.</p>
+      <nav class="wg-footer-nav" aria-label="wheelgap sites">
+        <a class="wg-brand" href="/"><svg class="wg-mark" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true" focusable="false"><path class="wg-mark-wheel" fill="#1f4e79" d="M56.72,18.85 A28,28 0 1 1 45.15,7.28 L39.98,16.99 A17,17 0 1 0 47.01,24.02 Z"/><path class="wg-mark-gap" fill="#f2a900" d="M50.86,6.99 A28,28 0 0 1 58.41,14.54 L49.29,20.69 A17,17 0 0 0 44.71,16.11 Z"/><circle class="wg-mark-wheel" fill="#1f4e79" cx="32" cy="32" r="6"/></svg><span>wheelgap</span></a>
+        <a href="/tracker/check/">Check a repo</a>
+        <a href="/tracker/">Tracker</a>
+        <a href="/tracker/platforms/">Platforms</a>
+        <a href="/wheelgap/">Docs</a>
+        <a href="/wheels/">Gap wheels</a>
+        <a href="https://github.com/wheelgap/wheelgap">GitHub</a>
+      </nav>
+      <p class="wg-footer-meta"><a href="https://github.com/wheelgap/tracker">Source on GitHub</a> · MIT licence, data CC0</p>
+    </div>
+  </footer>
+</body>
+</html>

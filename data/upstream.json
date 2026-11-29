@@ -1,0 +1,54 @@
+{
+ "schema": 1,
+ "entries": [
+  {
+   "package": "rpds-py",
+   "repo": "crate-py/rpds",
+   "pr": "https://github.com/crate-py/rpds/pull/337",
+   "platforms": [
+    "3.14t win-arm64",
+    "3.15t win-arm64"
+   ],
+   "state": "merged",
+   "merged": "2026-11-25",
+   "release": null
+  },
+  {
+   "package": "cchardet",
+   "repo": "PyYoshi/cChardet",
+   "pr": "https://github.com/PyYoshi/cChardet/pull/184",
+   "platforms": [
+    "musllinux-x86_64",
+    "musllinux-aarch64"
+   ],
+   "state": "merged",
+   "merged": "2026-11-26",
+   "release": null
+  },
+  {
+   "package": "h3",
+   "repo": "uber/h3-py",
+   "pr": "https://github.com/uber/h3-py/pull/519",
+   "platforms": [
+    "musllinux-aarch64"
+   ],
+   "state": "open",
+   "merged": null,
+   "release": null
+  },
+  {
+   "package": "cedarpy",
+   "repo": "k9securityio/cedar-py",
+   "pr": "https://github.com/k9securityio/cedar-py/pull/130",
+   "platforms": [
+    "win-arm64",
+    "3.14t win-amd64",
+    "3.15 win-amd64",
+    "3.15t win-amd64"
+   ],
+   "state": "open",
+   "merged": null,
+   "release": null
+  }
+ ]
+}
