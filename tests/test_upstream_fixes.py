@@ -330,7 +330,7 @@ class DetectionTests(unittest.TestCase):
                 if not counted and not item.get("bot") and not item.get("draft"):
                     self.assertTrue(any("changes none of the files this check found" in n for n in record["notes"]))
 
-    def test_sqlite_dist_and_twine_upload_jobs_count_as_wheel_builds(self):
+    def test_a_sqlite_dist_job_counts_as_a_wheel_build_but_a_twine_upload_alone_doesnt(self):
         pr = {
             "title": "Add Windows ARM64 support",
             "url": "https://github.com/asg017/sqlite-vec/pull/271",
@@ -339,9 +339,9 @@ class DetectionTests(unittest.TestCase):
             "number": 271,
             "files": [".github/workflows/release.yaml"],
         }
-        for job_steps in (
-            "      - run: sqlite-dist build --set-version $(cat VERSION)\n      - run: twine upload .sqlite-dist/pip/*\n",
-            "      - run: twine upload dist/*\n",
+        for job_steps, counts in (
+            ("      - run: sqlite-dist build --set-version $(cat VERSION)\n      - run: twine upload .sqlite-dist/pip/*\n", True),
+            ("      - run: twine upload dist/*\n", False),  # an sdist's upload job: not a wheel build
         ):
             workflow = f"name: Release\non: [release]\njobs:\n  dist:\n    runs-on: ubuntu-latest\n    steps:\n{job_steps}"
             b = {
@@ -350,8 +350,9 @@ class DetectionTests(unittest.TestCase):
             }
             record = fixes.add_lab(fixes.analyze_bundle(b), {})
             self.assertEqual(record["change"], "custom")
-            self.assertEqual(record["status"], "proposed")
-            self.assertTrue(record["related"][0]["relevant"])
+            self.assertEqual(record["related"][0]["relevant"], counts)
+            if counts:
+                self.assertEqual(record["status"], "proposed")
 
     def test_no_pushes_alone_isnt_unmaintained_with_an_open_pr_or_a_maintainer_comment(self):
         text = (FIXTURES / "cibw_matrix.yml").read_text(encoding="utf-8")

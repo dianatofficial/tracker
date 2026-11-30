@@ -1059,8 +1059,9 @@ class Job:
         return any(is_windows(r) for r in self.runners())
 
 
+# sqlite-dist build: sqlite-vec's release job (#300). Not `twine upload` alone: an sdist's upload job would count too.
 WHEEL_STEP = re.compile(
-    r"(?i)wheel|bdist|python3? -m build|\buv build\b|maturin build|pyproject-build|sqlite-dist\s+build|\btwine\s+upload\b"
+    r"(?i)wheel|bdist|python3? -m build|\buv build\b|maturin build|pyproject-build|sqlite-dist\s+build"
 )
 RELEASE_FILE = re.compile(r"(?i)wheel|release|publish|build|dist|package|deploy|pypi|\bcd\.ya?ml$")
 # Job and workflow names of builds that aren't the main release (when several jobs build Windows wheels).
