@@ -159,5 +159,48 @@ class UpstreamShortlistTests(unittest.TestCase):
         self.assertEqual((status, body), (422, ""))
 
 
+    def _evaluate(self, fake_fetch):
+        return upstream_shortlist.evaluate_candidate(
+            {"name": "fast-lib", "version": "2.1.0", "target": "3.14t linux-x86_64"},
+            fetch=fake_fetch,
+            today=dt.date(2026, 11, 30),
+            pypi_cache={},
+            merged_cache={},
+            existing_cache={},
+        )
+
+    def test_failed_search_blocks_instead_of_reading_as_no_existing_pr(self):
+        def fake_fetch(url):
+            if url.startswith("https://pypi.org/"):
+                return 200, json.dumps({"info": {"project_urls": {"Source": "https://github.com/org/fast-lib"}}})
+            if "/pulls?" in url:
+                return 200, json.dumps([{"merged_at": "2026-11-20T10:00:00Z"}])
+            return 422, ""
+
+        result = self._evaluate(fake_fetch)
+        self.assertTrue(result["blocked"])
+        self.assertIn("couldn't search", result["reason"])
+
+    def test_ambiguous_pypi_repo_is_not_guessed(self):
+        def fake_fetch(url):
+            if url.startswith("https://pypi.org/"):
+                return 200, json.dumps({"info": {"project_urls": {
+                    "Source": "https://github.com/org/fast-lib", "Repository": "https://github.com/other/fork"}}})
+            raise AssertionError(f"Unexpected URL: {url}")
+
+        result = self._evaluate(fake_fetch)
+        self.assertIsNone(result["repo"])
+        self.assertTrue(result["blocked"])
+
+    def test_pypi_error_is_reported_as_such(self):
+        result = self._evaluate(lambda url: (404, ""))
+        self.assertIn("PyPI lookup failed (HTTP 404)", result["reason"])
+
+    def test_retry_delay_uses_rate_limit_reset(self):
+        with mock.patch.object(upstream_shortlist.time, "time", return_value=1000.0):
+            self.assertEqual(upstream_shortlist._retry_delay({"x-ratelimit-reset": "1010"}, 0), 11)
+        self.assertEqual(upstream_shortlist._retry_delay({"Retry-After": "5"}, 0), 5)
+        self.assertEqual(upstream_shortlist._retry_delay(None, 1), 30)
+
 if __name__ == "__main__":
     unittest.main()

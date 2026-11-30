@@ -54,12 +54,16 @@ def default_fetch(
     """GET `url` returning (http_status, body_text). Sends bearer token to api.github.com only."""
     tok = token if token is not None else (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
-    if url.startswith(API + "/") and tok:
-        headers["Authorization"] = f"Bearer {tok}"
+    send_token = url.startswith(API + "/") and bool(tok)
+    if send_token:
         headers["X-GitHub-Api-Version"] = "2022-11-28"
     req = urllib.request.Request(url, headers=headers)
+    if send_token:
+        # Unredirected, so a redirect to another host never carries the token.
+        req.add_unredirected_header("Authorization", f"Bearer {tok}")
     if opener is urllib.request.urlopen and url.startswith(API + "/search/"):
-        time.sleep(2.1)
+        # Search allows 30 requests a minute with a token and 10 without one.
+        time.sleep(2.1 if send_token else 6.1)
     for attempt in range(3):
         try:
             with opener(req, timeout=timeout) as resp:
@@ -71,11 +75,21 @@ def default_fetch(
             if err.code in (404, 422):
                 return err.code, ""
             if err.code in (403, 429) and attempt < 2:
-                reset = (err.headers.get("Retry-After") or "") if err.headers else ""
-                time.sleep(min(65, int(reset)) if reset.isdigit() else 15 * (attempt + 1))
+                time.sleep(_retry_delay(err.headers, attempt))
                 continue
             raise OSError(f"{url}: HTTP {err.code}") from err
     raise OSError(f"{url}: retries exhausted")
+
+
+def _retry_delay(headers: Any, attempt: int) -> float:
+    """Seconds to wait before retrying a 403/429: Retry-After, else until x-ratelimit-reset (capped), else a backoff."""
+    retry_after = (headers.get("Retry-After") or "") if headers else ""
+    if retry_after.isdigit():
+        return min(65, int(retry_after))
+    reset = (headers.get("x-ratelimit-reset") or "") if headers else ""
+    if reset.isdigit():
+        return max(1.0, min(65.0, int(reset) - time.time() + 1))
+    return 15.0 * (attempt + 1)
 
 
 def search_terms_for_target(target: str) -> tuple[str, ...]:
@@ -101,10 +115,8 @@ def _github_repo_from_pypi(pypi_doc: dict) -> str | None:
     info = pypi_doc.get("info") if isinstance(pypi_doc, dict) else None
     if not isinstance(info, dict):
         return None
-    repo, found = build_upstream_fixes.pick_repo(info)
-    if repo:
-        return repo
-    return found[0] if found else None
+    repo, _found = build_upstream_fixes.pick_repo(info)
+    return repo  # None when PyPI names no GitHub repo or several different ones: don't guess
 
 
 def collect_clean_candidates(builds: dict, coverage: dict) -> list[dict]:
@@ -174,11 +186,14 @@ def evaluate_candidate(
     today: dt.date,
     pypi_cache: dict[str, str | None],
     merged_cache: dict[str, str | None],
-    existing_cache: dict[tuple[str, tuple[str, ...]], list[dict]],
+    existing_cache: dict[tuple[str, tuple[str, ...]], list[dict] | None],
+    pypi_errors: dict[str, str] | None = None,
 ) -> dict:
     """Enrich a candidate with GitHub repo metadata, last merged PR date, existing issues/PRs, and block reason."""
     name = candidate["name"]
     canon = build_upstream_fixes.canonical(name)
+    if pypi_errors is None:
+        pypi_errors = {}
 
     if canon not in pypi_cache:
         version = str(candidate.get("version") or "").strip()
@@ -188,8 +203,11 @@ def evaluate_candidate(
             else f"https://pypi.org/pypi/{urllib.parse.quote(name)}/json"
         )
         status, body = fetch(pypi_url)
-        repo = _github_repo_from_pypi(json.loads(body)) if status == 200 and body else None
-        pypi_cache[canon] = repo
+        if status != 200 or not body:
+            pypi_cache[canon] = None
+            pypi_errors[canon] = f"PyPI lookup failed (HTTP {status})"
+        else:
+            pypi_cache[canon] = _github_repo_from_pypi(json.loads(body))
     repo = pypi_cache[canon]
 
     if not repo:
@@ -199,58 +217,71 @@ def evaluate_candidate(
             "last_merged_pr": None,
             "existing": [],
             "blocked": True,
-            "reason": "no GitHub repo linked on PyPI",
+            "reason": pypi_errors.get(canon) or "no single GitHub repo linked on PyPI",
         }
 
     if repo not in merged_cache:
         status, body = fetch(
-            f"{API}/repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=10"
+            f"{API}/repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100"
         )
-        merged_dates = [
-            parsed
-            for pr in (json.loads(body) if status == 200 and body else [])
-            if (parsed := _parse_iso_date(pr.get("merged_at"))) is not None
-        ]
-        merged_cache[repo] = max(merged_dates).isoformat() if merged_dates else None
+        if status != 200 or not body:
+            merged_cache[repo] = f"error: HTTP {status}"
+        else:
+            merged_dates = [
+                parsed
+                for pr in json.loads(body)
+                if (parsed := _parse_iso_date(pr.get("merged_at"))) is not None
+            ]
+            merged_cache[repo] = max(merged_dates).isoformat() if merged_dates else None
     last_merged = merged_cache[repo]
+    merged_error = last_merged[len("error: "):] if last_merged and last_merged.startswith("error: ") else None
+    if merged_error:
+        last_merged = None
 
     terms = search_terms_for_target(candidate["target"])
     cache_key = (repo, terms)
     if cache_key not in existing_cache:
         seen_nums: set[int] = set()
-        found: list[dict] = []
+        found: list[dict] | None = []
         # GitHub search rejects queries with more than 5 OR operators (422), so query in chunks of <= 5 terms.
         for start in range(0, len(terms), 5):
             chunk = terms[start : start + 5]
             query = f"repo:{repo} is:open ({' OR '.join(chunk)})"
             q = urllib.parse.quote(query, safe="")
             status, body = fetch(f"{API}/search/issues?q={q}&per_page=5")
-            if status == 200 and body:
-                for item in json.loads(body).get("items") or []:
-                    num = item.get("number")
-                    if num in seen_nums:
-                        continue
-                    if isinstance(num, int):
-                        seen_nums.add(num)
-                    found.append(
-                        {
-                            "number": num,
-                            "kind": "pr" if "pull_request" in item else "issue",
-                            "title": item.get("title"),
-                            "url": item.get("html_url"),
-                        }
-                    )
+            if status != 200 or not body:
+                found = None  # couldn't search, so an existing PR can't be ruled out
+                break
+            for item in json.loads(body).get("items") or []:
+                num = item.get("number")
+                if num in seen_nums:
+                    continue
+                if isinstance(num, int):
+                    seen_nums.add(num)
+                found.append(
+                    {
+                        "number": num,
+                        "kind": "pr" if "pull_request" in item else "issue",
+                        "title": item.get("title"),
+                        "url": item.get("html_url"),
+                    }
+                )
         existing_cache[cache_key] = found
     existing = existing_cache[cache_key]
 
     reasons: list[str] = []
     merged_date = _parse_iso_date(last_merged)
-    if merged_date is None:
-        reasons.append("no merged PRs found")
+    if merged_error:
+        reasons.append(f"couldn't read recent PRs ({merged_error})")
+    elif merged_date is None:
+        reasons.append("no merged PR among the 100 most recently updated closed PRs")
     elif (today - merged_date).days > INACTIVE_DAYS:
         reasons.append(f"inactive more than 6 months (last merged PR {last_merged})")
 
-    if existing:
+    if existing is None:
+        reasons.append("couldn't search for an existing issue or PR")
+        existing = []
+    elif existing:
         prs = [e for e in existing if e["kind"] == "pr"]
         hit = prs[0] if prs else existing[0]
         label = "PR" if hit["kind"] == "pr" else "issue"
@@ -283,19 +314,28 @@ def build_shortlist(
 
     pypi_cache: dict[str, str | None] = {}
     merged_cache: dict[str, str | None] = {}
-    existing_cache: dict[tuple[str, tuple[str, ...]], list[dict]] = {}
+    existing_cache: dict[tuple[str, tuple[str, ...]], list[dict] | None] = {}
+    pypi_errors: dict[str, str] = {}
 
-    enriched = [
-        evaluate_candidate(
-            cand,
-            fetch=fetch_fn,
-            today=ref_day,
-            pypi_cache=pypi_cache,
-            merged_cache=merged_cache,
-            existing_cache=existing_cache,
-        )
-        for cand in raw_candidates
-    ]
+    enriched = []
+    for cand in raw_candidates:
+        try:
+            enriched.append(
+                evaluate_candidate(
+                    cand,
+                    fetch=fetch_fn,
+                    today=ref_day,
+                    pypi_cache=pypi_cache,
+                    merged_cache=merged_cache,
+                    existing_cache=existing_cache,
+                    pypi_errors=pypi_errors,
+                )
+            )
+        except (OSError, ValueError) as err:  # json.JSONDecodeError is a ValueError
+            enriched.append(
+                {**cand, "repo": None, "last_merged_pr": None, "existing": [], "blocked": True,
+                 "reason": f"couldn't check: {err}"}
+            )
     return {
         "schema": SCHEMA,
         "generated": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
