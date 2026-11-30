@@ -1259,6 +1259,59 @@ test("a platform page's preset adds its targets to the repo's own, and a result 
   // No preset: as before.
   const plain = run({ repo, query: null, preset: null }, { pythons: ["3.13"], platforms: ["linux-x86_64"] });
   assert.deepEqual([plain.pythons, plain.platforms, plain.python], [["3.13"], ["linux-x86_64"], undefined]);
+
+  // ?preset=arm sets linux-aarch64, musl-aarch64, macos-arm64 at the repo's own Python (with or without repo=).
+  const armNoRepo = checkLogic.presetFromQuery("?preset=arm");
+  const armOnLoaded = (state, detected) => {
+    const fnWithArm = new Function(
+      "state", "pickRequestedFile", "sortPythons", "NAMES", "status", "$", "noLockfile", "runCheck", "withPreset", "ARM_PLATFORMS",
+      `${fn[0]}; return onLoaded;`,
+    )(
+      state, checkLogic.pickRequestedFile, checkLogic.sortPythons, Object.fromEntries(checkLogic.PLATFORMS), () => {},
+      () => ({ disabled: false }), () => {}, () => {}, checkLogic.withPreset, checkLogic.ARM_PLATFORMS,
+    );
+    fnWithArm({ plan: { lockfiles: [] }, detected, projectName: "p" });
+    return state;
+  };
+  const armRun = armOnLoaded({ repo, query: null, preset: armNoRepo }, { pythons: ["3.13"], platforms: ["linux-x86_64"] });
+  assert.equal(armRun.armPreset, true);
+  assert.deepEqual(armRun.pythons, ["3.13"]);
+  assert.deepEqual(armRun.platforms, ["linux-aarch64", "musl-aarch64", "macos-arm64"]);
+
+  assert.match(read("index.html"), /<button[^>]*id="preset-arm"[^>]*>Moving to ARM\?<\/button>/);
+  const armShared = checkLogic.fromQuery("?repo=o/r&preset=arm");
+  const armFromUrl = armOnLoaded({ repo, query: armShared, preset: null }, { pythons: ["3.14"], platforms: ["linux-x86_64"] });
+  assert.equal(armFromUrl.armPreset, true);
+  assert.deepEqual(armFromUrl.pythons, ["3.14"]);
+  assert.deepEqual(armFromUrl.platforms, ["linux-aarch64", "musl-aarch64", "macos-arm64"]);
+
+  const rvMatch = source.match(/^function renderVerdict\(\) \{.*?^}$/ms);
+  const ncMatch = source.match(/^function notCheckedCount\(.*?^}$/ms);
+  const made = new Map();
+  const elStub = (id) => {
+    if (!made.has(id)) made.set(id, { hidden: null, textContent: "", classList: { toggle() {} }, closest: () => elStub(`${id} s`), replaceChildren() {} });
+    return made.get(id);
+  };
+  const armState = {
+    repo: { owner: "o", name: "r" },
+    ref: "HEAD",
+    pythons: ["3.14"],
+    platforms: checkLogic.ARM_PLATFORMS,
+    armPreset: true,
+    result: {
+      lockfile: "uv.lock", packages: 6, outside_lock: [], skipped: [], private: [], looked_up: true,
+      targets: checkLogic.ARM_PLATFORMS.map((p) => ({ label: `3.14 ${p}`, python: "3.14", platform: p })),
+      rows: [{ name: "a", gaps: ["3.14 linux-aarch64"], unknown: [] }, { name: "b", gaps: ["3.14 musl-aarch64"], unknown: [] }],
+    },
+  };
+  new Function(
+    "$", "state", "el", "headline", "verdictText", "armVerdictText", "nextSteps", "sortPythons", "missedText", "privatePyprojectReason", "privateText", "cliCommand",
+    `${ncMatch[0]}\n${rvMatch[0]}\nrenderVerdict();`,
+  )(
+    elStub, armState, () => ({}), checkLogic.headline, checkLogic.verdictText, checkLogic.armVerdictText, checkLogic.nextSteps,
+    checkLogic.sortPythons, checkLogic.missedText, checkLogic.privatePyprojectReason, checkLogic.privateText, checkLogic.cliCommand,
+  );
+  assert.equal(elStub("verdict").textContent, "4 of 6 packages install on ARM as-is; these 2 would build from source or fail.");
 });
 
 // onLoaded() and onResult() with the worker and the DOM stood in: `chooseFile` and `runCheck` record what they're

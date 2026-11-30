@@ -2,9 +2,9 @@
 // Everything shown from the repo or PyPI goes in with textContent, never as HTML.
 
 import {
-  PLATFORMS, PYTHONS, parseRepo, inputHint, pickRequestedFile, autoPick, toQuery, fromQuery, presetFromQuery, withPreset,
+  PLATFORMS, PYTHONS, ARM_PLATFORMS, parseRepo, inputHint, pickRequestedFile, autoPick, toQuery, fromQuery, presetFromQuery, namedPresetFromQuery, withPreset,
   sortPythons, freeThreaded,
-  fixFor, rowsFor, headline, cliCommand, packageCliCommand, fixPrompt, verdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
+  fixFor, rowsFor, headline, cliCommand, packageCliCommand, fixPrompt, verdictText, armVerdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, privatePyprojectReason, tileText, missedText, privateText, badgeMarkdown, fixLinks,
   notCheckedTail, targetOutsideLock, environmentsText, nextSection, workflowYaml, NESTED_DEPTH,
 } from "./check-logic.mjs";
@@ -95,7 +95,7 @@ const state = {
   repo: null, ref: null, root: null, plan: null, detected: null, projectName: null, lockfile: null, auto: false, fileNotice: null, pythons: [], platforms: [],
   pickContext: null, subfolderPick: null,
   result: null, fixes: null, gapWheels: null, fixesDone: false, python: null, platform: null, showAll: false, truncated: false, lab: {},
-  inputError: false, preset: null,
+  inputError: false, preset: null, armPreset: false,
 };
 
 function status(content, error = false) {
@@ -209,9 +209,13 @@ function onLoaded({ plan, detected, truncated, ref, root, fileInTree, projectNam
   // A preset (a platform page's link, ?t=win-arm64 with no repo) adds its targets to the repo's own; a result link's
   // own py= and t= replace them.
   const preset = q ? null : state.preset;
+  const armActive = q?.preset === "arm" || (!q && (state.armPreset || preset?.name === "arm"));
+  state.armPreset = Boolean(armActive);
   const platforms = detected.platforms.filter((p) => NAMES[p]);
   state.pythons = sortPythons(q?.pythons?.length ? q.pythons : withPreset(detected.pythons, preset?.pythons));
-  state.platforms = q?.platforms?.length ? q.platforms : withPreset(platforms.length ? platforms : ["linux-x86_64"], preset?.platforms);
+  state.platforms = q?.platforms?.length ? q.platforms
+    : armActive ? [...ARM_PLATFORMS]
+      : withPreset(platforms.length ? platforms : ["linux-x86_64"], preset?.platforms);
   if (preset?.pythons.length) state.python = preset.pythons[0]; // the result opens on the Python the link was about
   if (!picked.lock && !picked.choose) {
     status("");
@@ -447,8 +451,9 @@ function renderVerdict() {
   card.classList.toggle("clean", isClean);
   // Not offered while a private index's packages went unchecked: "keep it that way" would claim a pass for them too.
   $("verdict-badge").hidden = !isClean;
+  const summaryFn = state.armPreset && typeof armVerdictText === "function" ? armVerdictText : verdictText;
   $("verdict").textContent = privateReason ? `${r.lockfile} wasn't checked: ${privateReason}`
-    : h.targets === 0 && !h.unknownTargets ? `${repoName}'s lockfile leaves out every target picked` : verdictText(h, notChecked);
+    : h.targets === 0 && !h.unknownTargets ? `${repoName}'s lockfile leaves out every target picked` : summaryFn(h, notChecked);
   const steps = nextSteps(state.pythons, state.platforms);
   $("next").hidden = !steps.length;
   $("next-buttons").replaceChildren(...steps.map((s) => el("button", {
@@ -519,6 +524,10 @@ function renderSetup() {
     const next = toggle(state.platforms, p);
     if (!next.length) return;
     state.platforms = PLATFORMS.map(([q]) => q).filter((q) => next.includes(q));
+    if (typeof ARM_PLATFORMS !== "undefined") {
+      state.armPreset = ARM_PLATFORMS.every((target) => state.platforms.includes(target)) && state.platforms.length === ARM_PLATFORMS.length && Boolean(state.armPreset);
+    }
+    if (typeof syncArmButton === "function") syncArmButton();
     runCheck();
   }, { ci: ciTargets.has(p), title: p })));
 
@@ -756,8 +765,32 @@ $("form").addEventListener("submit", (e) => {
 for (const b of document.querySelectorAll("[data-repo]")) b.addEventListener("click", () => start(parseRepo(b.dataset.repo)));
 $("repo").addEventListener("focus", startWorker, { once: true });
 
+function syncArmButton() {
+  const btn = $("preset-arm");
+  if (btn && typeof btn.setAttribute === "function") {
+    btn.setAttribute("aria-pressed", String(Boolean(state.armPreset)));
+  }
+}
+
+$("preset-arm")?.addEventListener("click", () => {
+  state.armPreset = !state.armPreset;
+  syncArmButton();
+  if (state.plan && state.detected && state.lockfile) {
+    if (state.armPreset) {
+      state.platforms = [...ARM_PLATFORMS];
+      state.pythons = sortPythons(state.detected.pythons);
+    } else {
+      const detectedPlatforms = state.detected.platforms.filter((p) => NAMES[p]);
+      state.platforms = detectedPlatforms.length ? detectedPlatforms : ["linux-x86_64"];
+    }
+    runCheck();
+  }
+});
+
 const initial = fromQuery(location.search);
 state.preset = presetFromQuery(location.search);
+state.armPreset = Boolean(initial?.preset === "arm" || state.preset?.name === "arm");
+syncArmButton();
 if (initial) start(initial.repo, initial);
 else {
   const rawRepo = new URLSearchParams(location.search).get("repo");

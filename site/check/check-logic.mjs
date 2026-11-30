@@ -372,12 +372,15 @@ export function privateText(r) {
   return `Not checked: ${where} names an index or source other than PyPI (an --index-url or --extra-index-url line, a [tool.uv] index or sources setting, a Pipfile source), ${after} To check them on that index, run uvx wheelgap --index-url with its URL in a checkout.`;
 }
 
+export const ARM_PLATFORMS = ["linux-aarch64", "musl-aarch64", "macos-arm64"];
+
 // Page state <-> URL query, so a result can be shared. Unknown platforms and Pythons are dropped.
 export function toQuery(state) {
   const q = new URLSearchParams();
   q.set("repo", `${state.repo.owner}/${state.repo.name}`);
   if (state.repo.ref) q.set("ref", state.repo.ref);
   if (state.lockfile) q.set("lock", state.lockfile);
+  if (state.armPreset) q.set("preset", "arm");
   if (state.pythons?.length) q.set("py", state.pythons.join(","));
   if (state.platforms?.length) q.set("t", state.platforms.join(","));
   return q.toString().replace(/%2F/g, "/").replace(/%2C/g, ",");
@@ -407,6 +410,11 @@ function queryTargets(q) {
   };
 }
 
+export function namedPresetFromQuery(search) {
+  const q = new URLSearchParams(search);
+  return q.get("preset")?.toLowerCase() === "arm" ? "arm" : null;
+}
+
 export function fromQuery(search) {
   const q = new URLSearchParams(search);
   const repoText = q.get("repo");
@@ -416,18 +424,24 @@ export function fromQuery(search) {
   const ref = q.get("ref");
   if (ref && validRef(ref)) repo.ref = ref;
   const lock = q.get("lock");
+  const named = namedPresetFromQuery(search);
   return {
     repo,
     lockfile: lock && lock.split("/").every((p) => p && p !== "." && p !== "..") && lock.length < 300 ? lock : null,
+    ...(named ? { preset: named } : {}),
     ...queryTargets(q),
   };
 }
 
-// A link with targets and no repo, as from a platform page's box (?t=win-arm64, ?py=3.14t): the Pythons and platforms
-// to check as well as the ones the visitor's repo names, once they pick one. null if it names none this page knows.
+// A link with targets and no repo, as from a platform page's box (?t=win-arm64, ?py=3.14t), or ?preset=arm:
+// the Pythons and platforms to check when checking a repo. null if it names none this page knows.
 export function presetFromQuery(search) {
   const q = new URLSearchParams(search);
   if (q.get("repo")) return null;
+  const named = namedPresetFromQuery(search);
+  if (named === "arm") {
+    return { name: "arm", pythons: queryTargets(q).pythons, platforms: [...ARM_PLATFORMS] };
+  }
   const preset = queryTargets(q);
   return preset.pythons.length || preset.platforms.length ? preset : null;
 }
@@ -771,6 +785,23 @@ export function notCheckedTail(n) {
 function unknownEnvironmentsTail(h) {
   const n = h.unknownTargets;
   return n ? `; ${n} target${n === 1 ? "" : "s"} couldn't be checked (the lock's environments don't say whether ${n === 1 ? "it is" : "they are"} covered)` : "";
+}
+
+// Migration-worded verdict sentence for the "Moving to ARM?" preset.
+export function armVerdictText(h, notChecked = 0) {
+  if ((h.targets === 0 && h.unknownTargets) || h.packages === 0) return verdictText(h, notChecked);
+  const environments = unknownEnvironmentsTail(h);
+  const tail = notCheckedTail(notChecked) + environments;
+  const ready = Math.max(0, h.packages - h.gaps - (h.unknown || 0));
+  if (h.gaps === 0 && h.unknown) {
+    return `${ready} of ${h.packages} ${h.packages === 1 ? "package" : "packages"} install on ARM as-is; ${h.unknown} couldn't be checked${tail}`;
+  }
+  if (h.gaps === 0) {
+    const lead = h.packages === 1 ? "1 package installs" : `${ready} of ${h.packages} packages install`;
+    return `${notChecked || h.unknownTargets ? "" : "✓ "}${lead} on ARM as-is${tail}`;
+  }
+  const failCount = h.gaps === 1 ? "this 1" : `these ${h.gaps}`;
+  return `${ready} of ${h.packages} ${h.packages === 1 ? "package" : "packages"} install on ARM as-is; ${failCount} would build from source or fail.${tail}`;
 }
 
 // The verdict's headline sentence.

@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseRepo, inputHint, rawUrl, pickLockfile, autoPick, isSideFile, pickRequestedFile, isReadableFile, fileKind, toQuery, fromQuery, presetFromQuery, withPreset, sortPythons, freeThreaded, fixFor, rowsFor, headline,
-  cliCommand, packageCliCommand, projectNameFromMetadata, metadataFiles, fixPrompt, verdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
+  PLATFORMS, PYTHONS, ARM_PLATFORMS, parseRepo, inputHint, rawUrl, pickLockfile, autoPick, isSideFile, pickRequestedFile, isReadableFile, fileKind, toQuery, fromQuery, presetFromQuery, namedPresetFromQuery, withPreset, sortPythons, freeThreaded, fixFor, rowsFor, headline,
+  cliCommand, packageCliCommand, projectNameFromMetadata, metadataFiles, fixPrompt, verdictText, armVerdictText, shareText, nextSteps, validRef, labVerdict, labFor, canonicalName, gapWheelFor,
   gapWheelTitle, gapWheelsNote, gapWheelFixText, withoutUnreadable, unreadableReason, tileText, missedText, privateText, badgeMarkdown, trimProject, trimReleases,
   fixLinks, validIssuesUrl, nextSection, workflowYaml,
 } from "../../site/check/check-logic.mjs";
@@ -485,6 +485,32 @@ test("a link with targets and no repo presets them, added to the repo's own", ()
   assert.equal(presetFromQuery("?repo=o/r&t=win-arm64"), null);
   assert.deepEqual(withPreset(["linux-x86_64", "win-arm64"], ["win-arm64", "macos-arm64"]), ["linux-x86_64", "win-arm64", "macos-arm64"]);
   assert.deepEqual(withPreset(["3.13"], undefined), ["3.13"]);
+});
+
+test("Moving to ARM? preset sets ARM platforms, migration summary, and round-trips through URL query", () => {
+  assert.deepEqual(ARM_PLATFORMS, ["linux-aarch64", "musl-aarch64", "macos-arm64"]);
+  assert.equal(namedPresetFromQuery("?preset=arm"), "arm");
+  assert.equal(namedPresetFromQuery("?preset=ARM"), "arm");
+  assert.equal(namedPresetFromQuery("?preset=other"), null);
+  assert.deepEqual(presetFromQuery("?preset=arm"), { name: "arm", pythons: [], platforms: ARM_PLATFORMS });
+
+  const parsed = fromQuery("?repo=o/r&preset=arm");
+  assert.equal(parsed.preset, "arm");
+  assert.equal(toQuery({ repo: { owner: "o", name: "r" }, armPreset: true, pythons: ["3.13"], platforms: ARM_PLATFORMS }),
+    "repo=o/r&preset=arm&py=3.13&t=linux-aarch64,musl-aarch64,macos-arm64");
+
+  assert.equal(
+    armVerdictText({ gaps: 3, unknown: 0, packages: 10, targets: 3, unknownTargets: 0, picked: 3 }),
+    "7 of 10 packages install on ARM as-is; these 3 would build from source or fail.",
+  );
+  assert.equal(
+    armVerdictText({ gaps: 1, unknown: 0, packages: 4, targets: 3, unknownTargets: 0, picked: 3 }),
+    "3 of 4 packages install on ARM as-is; this 1 would build from source or fail.",
+  );
+  assert.equal(
+    armVerdictText({ gaps: 0, unknown: 0, packages: 5, targets: 3, unknownTargets: 0, picked: 3 }),
+    "✓ 5 of 5 packages install on ARM as-is",
+  );
 });
 
 test("the badge Markdown links the check of the repo alone, and names the lockfile only when it isn't the default", () => {
