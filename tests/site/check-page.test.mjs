@@ -1305,10 +1305,10 @@ test("a platform page's preset adds its targets to the repo's own, and a result 
     },
   };
   new Function(
-    "$", "state", "el", "headline", "verdictText", "armVerdictText", "nextSteps", "sortPythons", "missedText", "privatePyprojectReason", "privateText", "cliCommand",
+    "$", "state", "el", "headline", "verdictText", "armVerdictText", "environmentsText", "nextSteps", "sortPythons", "missedText", "privatePyprojectReason", "privateText", "cliCommand",
     `${ncMatch[0]}\n${rvMatch[0]}\nrenderVerdict();`,
   )(
-    elStub, armState, () => ({}), checkLogic.headline, checkLogic.verdictText, checkLogic.armVerdictText, checkLogic.nextSteps,
+    elStub, armState, () => ({}), checkLogic.headline, checkLogic.verdictText, checkLogic.armVerdictText, checkLogic.environmentsText, checkLogic.nextSteps,
     checkLogic.sortPythons, checkLogic.missedText, checkLogic.privatePyprojectReason, checkLogic.privateText, checkLogic.cliCommand,
   );
   assert.equal(elStub("verdict").textContent, "4 of 6 packages install on ARM as-is; these 2 would build from source or fail.");
