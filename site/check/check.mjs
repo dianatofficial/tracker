@@ -451,7 +451,9 @@ function renderVerdict() {
   card.classList.toggle("clean", isClean);
   // Not offered while a private index's packages went unchecked: "keep it that way" would claim a pass for them too.
   $("verdict-badge").hidden = !isClean;
-  const summaryFn = state.armPreset && typeof armVerdictText === "function" ? armVerdictText : verdictText;
+  // The ARM wording only while every picked platform is an ARM one: a next step can add x86 targets.
+  const armOnly = state.armPreset && state.platforms.every((p) => /(?:arm64|aarch64)$/.test(p));
+  const summaryFn = armOnly && typeof armVerdictText === "function" ? armVerdictText : verdictText;
   $("verdict").textContent = privateReason ? `${r.lockfile} wasn't checked: ${privateReason}`
     : h.targets === 0 && !h.unknownTargets ? `${repoName}'s lockfile leaves out every target picked` : summaryFn(h, notChecked);
   const steps = nextSteps(state.pythons, state.platforms);
@@ -784,6 +786,8 @@ $("preset-arm")?.addEventListener("click", () => {
       state.platforms = detectedPlatforms.length ? detectedPlatforms : ["linux-x86_64"];
     }
     runCheck();
+  } else {
+    $("repo")?.focus(); // nothing to check yet: the preset applies to the repo picked next
   }
 });
 

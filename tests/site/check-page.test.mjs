@@ -1311,7 +1311,7 @@ test("a platform page's preset adds its targets to the repo's own, and a result 
     elStub, armState, () => ({}), checkLogic.headline, checkLogic.verdictText, checkLogic.armVerdictText, checkLogic.environmentsText, checkLogic.nextSteps,
     checkLogic.sortPythons, checkLogic.missedText, checkLogic.privatePyprojectReason, checkLogic.privateText, checkLogic.cliCommand,
   );
-  assert.equal(elStub("verdict").textContent, "4 of 6 packages install on ARM as-is; these 2 would build from source or fail.");
+  assert.equal(elStub("verdict").textContent, "4 of 6 packages install on ARM as-is; these 2 would build from source or fail");
 });
 
 // onLoaded() and onResult() with the worker and the DOM stood in: `chooseFile` and `runCheck` record what they're

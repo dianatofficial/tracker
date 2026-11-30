@@ -801,7 +801,8 @@ export function armVerdictText(h, notChecked = 0) {
     return `${notChecked || h.unknownTargets ? "" : "✓ "}${lead} on ARM as-is${tail}`;
   }
   const failCount = h.gaps === 1 ? "this 1" : `these ${h.gaps}`;
-  return `${ready} of ${h.packages} ${h.packages === 1 ? "package" : "packages"} install on ARM as-is; ${failCount} would build from source or fail.${tail}`;
+  const unknown = h.unknown ? `; ${h.unknown} couldn't be checked` : "";
+  return `${ready} of ${h.packages} ${h.packages === 1 ? "package" : "packages"} install on ARM as-is; ${failCount} would build from source or fail${unknown}${tail}`;
 }
 
 // The verdict's headline sentence.

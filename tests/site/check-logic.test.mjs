@@ -501,11 +501,15 @@ test("Moving to ARM? preset sets ARM platforms, migration summary, and round-tri
 
   assert.equal(
     armVerdictText({ gaps: 3, unknown: 0, packages: 10, targets: 3, unknownTargets: 0, picked: 3 }),
-    "7 of 10 packages install on ARM as-is; these 3 would build from source or fail.",
+    "7 of 10 packages install on ARM as-is; these 3 would build from source or fail",
   );
   assert.equal(
     armVerdictText({ gaps: 1, unknown: 0, packages: 4, targets: 3, unknownTargets: 0, picked: 3 }),
-    "3 of 4 packages install on ARM as-is; this 1 would build from source or fail.",
+    "3 of 4 packages install on ARM as-is; this 1 would build from source or fail",
+  );
+  assert.equal(
+    armVerdictText({ gaps: 2, unknown: 1, packages: 10, targets: 3, unknownTargets: 0, picked: 3 }),
+    "7 of 10 packages install on ARM as-is; these 2 would build from source or fail; 1 couldn't be checked",
   );
   assert.equal(
     armVerdictText({ gaps: 0, unknown: 0, packages: 5, targets: 3, unknownTargets: 0, picked: 3 }),
