@@ -85,9 +85,9 @@ test("data/upstream.json validates and renders the four seed entries with merged
 
 test("released entries sort ahead of merged and open entries", () => {
   const mixed = [
-    { package: "h3", repo: "uber/h3-py", pr: "https://github.com/uber/h3-py/pull/519", platforms: ["musllinux-aarch64"], state: "open" },
+    { package: "h3", repo: "uber/h3-py", pr: "https://github.com/uber/h3-py/pull/519", platforms: ["musl-aarch64"], state: "open" },
     { package: "rpds-py", repo: "crate-py/rpds", pr: "https://github.com/crate-py/rpds/pull/337", platforms: ["3.14t win-arm64"], state: "merged", merged: "2026-11-25" },
-    { package: "cchardet", repo: "PyYoshi/cChardet", pr: "https://github.com/PyYoshi/cChardet/pull/184", platforms: ["musllinux-aarch64"], state: "released", merged: "2026-11-26", release: "2.5.0" },
+    { package: "cchardet", repo: "PyYoshi/cChardet", pr: "https://github.com/PyYoshi/cChardet/pull/184", platforms: ["musl-aarch64"], state: "released", merged: "2026-11-26", release: "2.5.0" },
   ];
   assert.deepEqual(parseUpstreamData(mixed).map((e) => [e.package, e.state]), [
     ["cchardet", "released"],
@@ -110,6 +110,7 @@ test("malformed entries are rejected cleanly", () => {
   assert.throws(() => validateEntry({ ...valid, state: "pending" }), /unknown state/);
   assert.throws(() => validateEntry({ ...valid, package: "" }), /missing package/);
   assert.throws(() => validateEntry({ ...valid, pr: "javascript:alert(1)" }), /PR URL/);
+  assert.throws(() => validateEntry({ ...valid, pr: "https://github.com/someone/else/pull/1" }), /not in crate-py\/rpds/);
   assert.throws(() => validateEntry({ ...valid, platforms: [] }), /platforms/);
   assert.throws(() => validateEntry({ ...valid, merged: null }), /merged date/);
   assert.throws(() => validateEntry({ ...valid, state: "released", release: null }), /release version/);

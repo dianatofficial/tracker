@@ -891,7 +891,7 @@ def build(
             f"{'entry' if sum(dropped) == 1 else 'entries'} on {len(dropped)} package "
             f"page{'s' if len(dropped) != 1 else ''}"
         )
-    urls = [BASE_URL, f"{BASE_URL}check/"] + [f"{BASE_URL}p/{name}/" for name in names]
+    urls = [BASE_URL, f"{BASE_URL}check/", f"{BASE_URL}upstream/"] + [f"{BASE_URL}p/{name}/" for name in names]
     sitemap = "".join(f"  <url><loc>{html.escape(u)}</loc></url>\n" for u in urls)
     (site / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'

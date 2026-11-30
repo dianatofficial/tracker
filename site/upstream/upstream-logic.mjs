@@ -45,6 +45,10 @@ export function validateEntry(entry, index = 0) {
   if (!pr) {
     throw new Error(`${at} (${entry.package}): invalid or missing GitHub PR URL`);
   }
+  const prRepo = new URL(pr).pathname.split("/").filter(Boolean).slice(0, 2).join("/");
+  if (prRepo.toLowerCase() !== entry.repo.trim().toLowerCase()) {
+    throw new Error(`${at} (${entry.package}): PR URL is not in ${entry.repo}`);
+  }
   if (!Array.isArray(entry.platforms) || entry.platforms.length === 0 || entry.platforms.some((p) => typeof p !== "string" || !p.trim())) {
     throw new Error(`${at} (${entry.package}): platforms must be a non-empty array of strings`);
   }

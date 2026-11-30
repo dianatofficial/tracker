@@ -35,7 +35,7 @@ export function renderUpstream(doc, raw) {
   if (counts.open) summaryParts.push(`${counts.open} open`);
   if (statusEl) {
     statusEl.textContent = counts.total
-      ? `${counts.total} upstream PRs tracked (${summaryParts.join(", ")}).`
+      ? `${counts.total} upstream ${counts.total === 1 ? "PR" : "PRs"} tracked (${summaryParts.join(", ")}).`
       : "No upstream PRs listed yet.";
   }
 
@@ -60,7 +60,7 @@ export function renderUpstream(doc, raw) {
       ? `v${entry.release}${entry.merged ? ` (merged ${entry.merged})` : ""}`
       : entry.merged
         ? `merged ${entry.merged}`
-        : "awaiting review";
+        : "not merged yet";
     const statusCell = el(
       doc,
       "td",

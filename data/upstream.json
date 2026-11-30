@@ -18,8 +18,8 @@
    "repo": "PyYoshi/cChardet",
    "pr": "https://github.com/PyYoshi/cChardet/pull/184",
    "platforms": [
-    "musllinux-x86_64",
-    "musllinux-aarch64"
+    "musl-x86_64",
+    "musl-aarch64"
    ],
    "state": "merged",
    "merged": "2026-11-26",
@@ -30,7 +30,7 @@
    "repo": "uber/h3-py",
    "pr": "https://github.com/uber/h3-py/pull/519",
    "platforms": [
-    "musllinux-aarch64"
+    "musl-aarch64"
    ],
    "state": "open",
    "merged": null,
