@@ -148,6 +148,7 @@ REPO_OVERRIDES = {
     "pylance": ("lance-format/lance", "python"),  # python/pyproject.toml: name = "pylance"
     "osqp": ("osqp/osqp-python", "."),  # pyproject.toml: name = "osqp"
     "openai-harmony": ("openai/harmony", "."),  # pyproject.toml: name = "openai-harmony"
+    "sqlite-vec": ("asg017/sqlite-vec", "."),  # sqlite-dist.toml: name = "sqlite-vec"
 }
 # Wheel indexes besides PyPI that the tracker already knows serve these projects (site/check/driver.py's snapshot).
 PYTORCH_INDEX = "https://download.pytorch.org/whl/cpu/"
@@ -1058,7 +1059,9 @@ class Job:
         return any(is_windows(r) for r in self.runners())
 
 
-WHEEL_STEP = re.compile(r"(?i)wheel|bdist|python3? -m build|\buv build\b|maturin build|pyproject-build")
+WHEEL_STEP = re.compile(
+    r"(?i)wheel|bdist|python3? -m build|\buv build\b|maturin build|pyproject-build|sqlite-dist\s+build|\btwine\s+upload\b"
+)
 RELEASE_FILE = re.compile(r"(?i)wheel|release|publish|build|dist|package|deploy|pypi|\bcd\.ya?ml$")
 # Job and workflow names of builds that aren't the main release (when several jobs build Windows wheels).
 SECONDARY = re.compile(

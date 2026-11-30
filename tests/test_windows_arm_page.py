@@ -209,6 +209,52 @@ class FetchTests(unittest.TestCase):
         }
         self.assertEqual(fixes.pick_repo(info)[0], "tensorflow/tensorflow")
 
+    def test_sqlite_vec_repo_override_links_and_shows_open_pr(self):
+        answers = {
+            "https://pypi.org/pypi/sqlite-vec/1.0/json": json.dumps(
+                {"info": {"home_page": "https://TODO.com", "project_urls": {"Homepage": "https://TODO.com"}}}
+            ),
+            "https://api.github.com/repos/asg017/sqlite-vec": json.dumps(
+                {"full_name": "asg017/sqlite-vec", "default_branch": "main", "archived": False}
+            ),
+            "https://api.github.com/repos/asg017/sqlite-vec/commits/main": SHA,
+        }
+
+        def opener(request, timeout):
+            if request.full_url not in answers:
+                raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, None)
+            return FakeResponse(answers[request.full_url].encode())
+
+        with tempfile.TemporaryDirectory() as temp:
+            fetched = fixes.fetch_one(
+                fixes.Fetcher(Path(temp), None, opener=opener),
+                {"name": "sqlite-vec", "rank": 1544, "version": "1.0"},
+                search=False,
+                pytorch=set(),
+            )
+        self.assertEqual(fetched["repo"]["full_name"], "asg017/sqlite-vec")
+        row = record(
+            name="sqlite-vec",
+            rank=1544,
+            change="custom",
+            builder="custom",
+            repo="asg017/sqlite-vec",
+            repo_url="https://github.com/asg017/sqlite-vec",
+            summary="custom build",
+            related=[{
+                "kind": "pull request",
+                "state": "open",
+                "number": 271,
+                "title": "Add Windows ARM64 support",
+                "url": "https://github.com/asg017/sqlite-vec/pull/271",
+                "relevant": True,
+            }],
+        )
+        self.assertEqual(row["status"], "proposed")
+        page = build_windows_arm.page(data(row), {}, set())
+        self.assertIn("open PR upstream", page)
+        self.assertIn("https://github.com/asg017/sqlite-vec/pull/271", page)
+
 
 class CheckTests(unittest.TestCase):
     def test_a_good_file_passes(self):
